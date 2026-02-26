@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>競爭優勢雷達圖分析器</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2980b9;
+            --secondary: #2c3e50;
+            --bg: #ecf0f1;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 2rem;
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 2rem;
+        }
+
+        h1 {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: var(--secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 2rem;
+        }
+
+        /* Control Panel Styles */
+        .controls {
+            background: #f8f9fa;
+            padding: 1.5rem;
+            border-radius: 10px;
+            border-left: 5px solid var(--primary);
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: var(--secondary);
+            font-size: 0.9rem;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin: 10px 0;
+        }
+
+        .range-value {
+            float: right;
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        .btn-add {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        .btn-add:hover { background-color: #3498db; }
+
+        .btn-clear {
+            background-color: #e74c3c;
+            color: white;
+        }
+
+        .btn-clear:hover { background-color: #c0392b; }
+
+        /* Chart Area Styles */
+        .chart-container {
+            position: relative;
+            height: 500px; /* Fixed height */
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .analysis-box {
+            grid-column: 1 / -1;
+            background-color: #e8f6f3;
+            border: 1px solid #d4efdf;
+            color: #16a085;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            min-height: 50px;
+        }
+
+        .company-list {
+            margin-top: 20px;
+        }
+        
+        .company-tag {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 15px;
+            color: white;
+            font-size: 0.8rem;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            .chart-container {
+                height: 350px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>全球競爭優勢雷達圖 (Competitive Radar)</h1>
+    <p class="subtitle">輸入企業各項能力指標，分析其競爭優勢落點</p>
+
+    <div class="controls">
+        <h3 style="margin-top:0;">新增企業數據</h3>
+        
+        <div class="input-group">
+            <label>企業名稱 (Company Name)</label>
+            <input type="text" id="companyName" placeholder="例如：Toyota, Tesla..." value="Company A">
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid #ddd; margin: 20px 0;">
+
+        <div class="input-group">
+            <label>低成本優勢 (Cost Leadership) <span class="range-value" id="val-cost">5</span></label>
+            <input type="range" id="inputCost" min="1" max="10" value="5" oninput="updateVal('val-cost', this.value)">
+            <small style="color:#7f8c8d; font-size:0.8rem;">生產效率、供應鏈控制、規模經濟</small>
+        </div>
+
+        <div class="input-group">
+            <label>差異化優勢 (Differentiation) <span class="range-value" id="val-diff">5</span></label>
+            <input type="range" id="inputDiff" min="1" max="10" value="5" oninput="updateVal('val-diff', this.value)">
+            <small style="color:#7f8c8d; font-size:0.8rem;">產品獨特性、設計、技術</small>
+        </div>
+
+        <div class="input-group">
+            <label>市場聚焦 (Market Focus) <span class="range-value" id="val-focus">5</span></label>
+            <input type="range" id="inputFocus" min="1" max="10" value="5" oninput="updateVal('val-focus', this.value)">
+            <small style="color:#7f8c8d; font-size:0.8rem;">特定客群、利基市場深耕</small>
+        </div>
+
+        <div class="input-group">
+            <label>品牌權益 (Brand Equity) <span class="range-value" id="val-brand">5</span></label>
+            <input type="range" id="inputBrand" min="1" max="10" value="5" oninput="updateVal('val-brand', this.value)">
+            <small style="color:#7f8c8d; font-size:0.8rem;">知名度、客戶忠誠度</small>
+        </div>
+
+        <div class="input-group">
+            <label>創新能力 (Innovation) <span class="range-value" id="val-innov">5</span></label>
+            <input type="range" id="inputInnov" min="1" max="10" value="5" oninput="updateVal('val-innov', this.value)">
+            <small style="color:#7f8c8d; font-size:0.8rem;">研發速度、新產品推出率</small>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn-add" onclick="addCompany()">加入分析</button>
+            <button class="btn-clear" onclick="clearChart()">重置圖表</button>
+        </div>
+
+        <div class="company-list" id="companyList">
+            </div>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="radarChart"></canvas>
+    </div>
+
+    <div class="analysis-box" id="analysisText">
+        <strong>🤖 系統分析：</strong> 請輸入數據以開始分析。
+    </div>
+</div>
+
+<script>
+    // Initialize Chart
+    const ctx = document.getElementById('radarChart').getContext('2d');
+    
+    // Preset Data for Demo
+    const initialData = {
+        labels: [
+            '低成本 (Cost)', 
+            '差異化 (Diff)', 
+            '市場聚焦 (Focus)', 
+            '品牌 (Brand)', 
+            '創新 (Innovation)'
+        ],
+        datasets: [] // Starts empty
+    };
+
+    let radarChart = new Chart(ctx, {
+        type: 'radar',
+        data: initialData,
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                r: {
+                    angleLines: {
+                        display: true
+                    },
+                    suggestedMin: 0,
+                    suggestedMax: 10,
+                    pointLabels: {
+                        font: {
+                            size: 14,
+                            weight: 'bold'
+                        }
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    position: 'top',
+                }
+            }
+        }
+    });
+
+    // Color Palette
+    const colors = [
+        'rgba(52, 152, 219, 0.5)',  // Blue
+        'rgba(231, 76, 60, 0.5)',   // Red
+        'rgba(46, 204, 113, 0.5)',  // Green
+        'rgba(155, 89, 182, 0.5)',  // Purple
+        'rgba(241, 196, 15, 0.5)'   // Yellow
+    ];
+    const borderColors = [
+        'rgba(52, 152, 219, 1)',
+        'rgba(231, 76, 60, 1)',
+        'rgba(46, 204, 113, 1)',
+        'rgba(155, 89, 182, 1)',
+        'rgba(241, 196, 15, 1)'
+    ];
+
+    let datasetCount = 0;
+
+    function updateVal(id, val) {
+        document.getElementById(id).innerText = val;
+    }
+
+    function addCompany() {
+        if(datasetCount >= 5) {
+            alert("最多只能比較 5 家企業，請先重置。");
+            return;
+        }
+
+        const name = document.getElementById('companyName').value;
+        const cost = parseInt(document.getElementById('inputCost').value);
+        const diff = parseInt(document.getElementById('inputDiff').value);
+        const focus = parseInt(document.getElementById('inputFocus').value);
+        const brand = parseInt(document.getElementById('inputBrand').value);
+        const innov = parseInt(document.getElementById('inputInnov').value);
+
+        const newDataset = {
+            label: name,
+            data: [cost, diff, focus, brand, innov],
+            backgroundColor: colors[datasetCount],
+            borderColor: borderColors[datasetCount],
+            borderWidth: 2,
+            pointBackgroundColor: borderColors[datasetCount],
+            pointRadius: 4
+        };
+
+        radarChart.data.datasets.push(newDataset);
+        radarChart.update();
+
+        // Add Tag
+        const tag = document.createElement('span');
+        tag.className = 'company-tag';
+        tag.style.backgroundColor = borderColors[datasetCount];
+        tag.innerText = name;
+        document.getElementById('companyList').appendChild(tag);
+
+        datasetCount++;
+        generateAnalysis(name, cost, diff, focus);
+        
+        // Reset Inputs slightly for next entry
+        document.getElementById('companyName').value = "Company " + String.fromCharCode(65 + datasetCount);
+    }
+
+    function clearChart() {
+        radarChart.data.datasets = [];
+        radarChart.update();
+        datasetCount = 0;
+        document.getElementById('companyList').innerHTML = '';
+        document.getElementById('analysisText').innerHTML = '<strong>🤖 系統分析：</strong> 已重置，請重新輸入數據。';
+        document.getElementById('companyName').value = "Company A";
+    }
+
+    function generateAnalysis(name, cost, diff, focus) {
+        let analysis = "";
+        
+        // Simple logic based on Porter's Generic Strategies
+        if (cost >= 8 && diff < 6) {
+            analysis = `<strong>${name}</strong> 採取顯著的 <strong>「成本領導策略」</strong>。這類企業通常透過規模經濟或獨家原料來源來壓低價格搶市。`;
+        } else if (diff >= 8 && cost < 6) {
+            analysis = `<strong>${name}</strong> 走的是鮮明的 <strong>「差異化策略」</strong>。即便價格較高，消費者仍因其獨特性或品牌魅力而買單。`;
+        } else if (cost >= 7 && diff >= 7) {
+            analysis = `<strong>${name}</strong> 展現了強大的 <strong>「雙重優勢 (Hybrid)」</strong>。這在 IKEA 或 Toyota 等全球巨頭身上常見，既有成本競爭力又有品牌差異化。`;
+        } else if (focus >= 8 && (cost < 5 && diff < 5)) {
+            analysis = `<strong>${name}</strong> 是一個典型的 <strong>「集中化/利基市場 (Focus)」</strong> 玩家。雖然在大眾市場競爭力不強，但在特定領域擁有統治力。`;
+        } else if (cost < 5 && diff < 5 && focus < 5) {
+            analysis = `⚠️ <strong>${name}</strong> 可能處於 <strong>「受困中間 (Stuck in the Middle)」</strong> 的危險狀態。缺乏明確的競爭優勢，容易被市場淘汰。`;
+        } else {
+            analysis = `<strong>${name}</strong> 的各項指標較為平均，建議進一步強化某一項特定優勢以在紅海中突圍。`;
+        }
+
+        document.getElementById('analysisText').innerHTML = `<strong>🤖 針對最新輸入的分析：</strong><br>${analysis}`;
+    }
+</script>
+
+</body>
+</html>
